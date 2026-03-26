@@ -1,0 +1,5 @@
+{
+  "name": "Finanly - Controle Financeiro Pessoal",
+  "description": "Um aplicativo completo de controle financeiro pessoal com dashboard, metas, dívidas e funcionamento offline.",
+  "requestFramePermissions": []
+}

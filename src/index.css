@@ -1,0 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  
+  --color-primary: #EC7000; /* Itaú Orange */
+  --color-primary-dark: #C65D00;
+  --color-secondary: #003399; /* Itaú Blue */
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+  --color-warning: #f59e0b;
+  --color-surface: #ffffff;
+  --color-background: #f4f4f4;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-slate-900 transition-colors duration-300 antialiased;
+  }
+  
+  body.dark {
+    @apply bg-slate-950 text-slate-50;
+  }
+}
+
+.card {
+  @apply bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all duration-200;
+}
+
+.itau-gradient {
+  background: linear-gradient(135deg, #EC7000 0%, #FF8C00 100%);
+}
+
+.uniclass-gradient {
+  background: linear-gradient(135deg, #003399 0%, #001A4D 100%);
+}
+
+.card-hover {
+  @apply hover:shadow-md hover:-translate-y-0.5;
+}
+
+.glass {
+  @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/50 dark:border-slate-800/50 rounded-3xl shadow-sm;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
