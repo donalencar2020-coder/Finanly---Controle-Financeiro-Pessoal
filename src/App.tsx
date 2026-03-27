@@ -150,11 +150,12 @@ export default function App() {
   const [modalType, setModalType] = useState<'income' | 'expense' | 'goal' | 'debt' | null>(null);
   const [editingItem, setEditingItem] = useState<any>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
 
   // Load Pluggy Connect script
   useEffect(() => {
     const script = document.createElement('script');
-    script.src = 'https://cdn.pluggy.ai/pluggy-connect/v2/index.js';
+    script.src = 'https://cdn.pluggy.ai/connect-widget/v2/sdk.js';
     script.async = true;
     document.body.appendChild(script);
     return () => {
@@ -214,26 +215,38 @@ export default function App() {
   };
 
   const handleConnectBank = async () => {
+    if (isConnecting) return;
+    
     try {
+      setIsConnecting(true);
+      console.log("Iniciando conexão bancária...");
+      
       // @ts-ignore
-      if (!window.PluggyConnect) {
-        alert("O serviço de conexão bancária ainda está carregando. Por favor, aguarde um momento.");
+      const PluggyConnectClass = window.PluggyConnect;
+      
+      if (!PluggyConnectClass) {
+        console.error("PluggyConnect SDK não encontrado no window");
+        alert("O serviço de conexão bancária ainda está carregando. Por favor, aguarde 5 segundos e tente novamente.");
+        setIsConnecting(false);
         return;
       }
 
+      console.log("Buscando token de conexão...");
       const res = await fetch('/api/pluggy/connect-token');
       const data = await res.json();
       
       if (data.error) {
+        console.error("Erro na API de token:", data.error);
         throw new Error(data.error);
       }
 
       const { accessToken } = data;
+      console.log("Token recebido, inicializando widget...");
 
       // @ts-ignore
-      const pluggyConnect = new window.PluggyConnect({
+      const pluggyConnect = new PluggyConnectClass({
         connectToken: accessToken,
-        includeSandbox: true, // For testing purposes
+        includeSandbox: true,
         onSuccess: (itemData: any) => {
           console.log('Success!', itemData);
           const itemId = itemData.item.id;
@@ -248,16 +261,34 @@ export default function App() {
             localStorage.setItem('finanly_current_user', JSON.stringify(updatedUser));
             syncBankData(itemId);
           }
+          setIsConnecting(false);
         },
         onError: (error: any) => {
           console.error('Error!', error);
+          alert("Ocorreu um erro na conexão com o banco. Tente novamente.");
+          setIsConnecting(false);
         },
+        onClose: () => {
+          setIsConnecting(false);
+        }
       });
 
-      pluggyConnect.init();
-    } catch (error) {
+      if (typeof pluggyConnect.init === 'function') {
+        pluggyConnect.init();
+      } else if (typeof pluggyConnect.open === 'function') {
+        pluggyConnect.open();
+      } else {
+        throw new Error("Não foi possível encontrar o método de inicialização do widget.");
+      }
+      
+    } catch (error: any) {
       console.error("Error opening Pluggy Connect:", error);
-      alert("Erro ao conectar com o banco. Verifique as credenciais no servidor.");
+      setIsConnecting(false);
+      if (error.message.includes("Pluggy credentials not configured")) {
+        alert("Configuração Pendente: Você precisa adicionar as chaves PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET nas configurações do AI Studio (Segredos) e clicar em 'Aplicar alterações'.");
+      } else {
+        alert("Erro ao conectar com o banco: " + (error.message || "Verifique sua conexão."));
+      }
     }
   };
 
@@ -718,28 +749,56 @@ export default function App() {
                 </Card>
               </section>
 
-              {/* Bank Connection */}
+              {/* Bank Connection (Open Finance) */}
               <section>
-                <Card className="p-4 bg-primary/5 border border-primary/10 flex items-center justify-between rounded-2xl">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                      <Activity size={20} className={isSyncing ? 'animate-spin' : ''} />
+                <Card className="p-5 bg-white dark:bg-slate-900 border-none shadow-sm rounded-2xl relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-2xl" />
+                  
+                  <div className="flex flex-col gap-4 relative z-10">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
+                          <Activity size={24} className={isSyncing ? 'animate-spin' : ''} />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider italic">Finanças Abertas</h3>
+                          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">
+                            {user.connectedBanks?.length 
+                              ? `${user.connectedBanks.length} banco(s) sincronizado(s)` 
+                              : 'Conecte suas contas reais do Itaú, BB, etc.'}
+                          </p>
+                        </div>
+                      </div>
+                      
+                      <div className="flex gap-2">
+                        {user.connectedBanks?.length ? (
+                          <Button 
+                            onClick={() => user.connectedBanks?.forEach(syncBankData)} 
+                            className="!px-4 !py-2 text-[10px] font-black uppercase tracking-widest rounded-xl shadow-md shadow-primary/20"
+                            disabled={isSyncing}
+                          >
+                            {isSyncing ? 'Sincronizando...' : 'Sincronizar'}
+                          </Button>
+                        ) : (
+                          <Button 
+                            onClick={handleConnectBank} 
+                            className="!px-6 !py-2 text-[10px] font-black uppercase tracking-widest rounded-xl shadow-md shadow-primary/20"
+                            disabled={isSyncing || isConnecting}
+                          >
+                            {isConnecting ? 'Carregando...' : 'Conectar Agora'}
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Open Finance</p>
-                      <p className="text-[10px] text-slate-500 font-medium uppercase">
-                        {user.connectedBanks?.length ? `${user.connectedBanks.length} banco(s) conectado(s)` : 'Conecte seus bancos reais'}
-                      </p>
-                    </div>
+
+                    {!user.connectedBanks?.length && (
+                      <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                        <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
+                          <span className="text-primary font-bold">Dica:</span> Use o banco <span className="font-bold">"Pluggy (Sandbox)"</span> para testar com dados fictícios agora mesmo.
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <Button 
-                    onClick={user.connectedBanks?.length ? () => user.connectedBanks?.forEach(syncBankData) : handleConnectBank} 
-                    variant="ghost" 
-                    className="!px-4 !py-2 text-[10px] border border-primary/20 rounded-xl"
-                    disabled={isSyncing}
-                  >
-                    {isSyncing ? 'Sincronizando...' : user.connectedBanks?.length ? 'Sincronizar' : 'Conectar'}
-                  </Button>
                 </Card>
               </section>
 

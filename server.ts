@@ -12,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PLUGGY_CLIENT_ID = process.env.PLUGGY_CLIENT_ID;
-const PLUGGY_CLIENT_SECRET = process.env.PLUGGY_CLIENT_SECRET;
+const PLUGGY_CLIENT_SECRET = process.env.PLUGGY_CLIENT_SECRET || process.env.PLUGGY_CLIENT_SEC;
 
 const pluggyClient = new PluggyClient({
   clientId: PLUGGY_CLIENT_ID || "",
